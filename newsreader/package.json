@@ -1,0 +1,39 @@
+{
+  "name": "com.lgtv.newsreader",
+  "version": "1.0.0",
+  "private": true,
+  "main": "src/index.js",
+  "scripts": {
+    "serve": "enact serve",
+    "pack": "enact pack",
+    "pack-p": "enact pack --production",
+    "lint": "enact lint",
+    "test": "enact test"
+  },
+  "dependencies": {
+    "@enact/core": "^4.9.5",
+    "@enact/i18n": "^4.9.5",
+    "@enact/sandstone": "^2.9.6",
+    "@enact/spotlight": "^4.9.5",
+    "@enact/webos": "^4.9.5",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@enact/cli": "^6.0.0",
+    "eslint-config-enact-proxy": "^1.0.9"
+  },
+  "enact": {
+    "theme": "sandstone"
+  },
+  "eslintConfig": {
+    "extends": "enact-proxy",
+    "env": {
+      "browser": true
+    }
+  },
+  "eslintIgnore": [
+    "node_modules/*",
+    "dist/*"
+  ]
+}

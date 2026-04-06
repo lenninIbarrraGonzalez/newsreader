@@ -1,0 +1,39 @@
+/* Global dark theme override */
+html, body, #root {
+  background-color: #0d0d0d !important;
+  color: #e0e0e0;
+}
+
+/* Sandstone Panel + Scroller backgrounds */
+[class*="Panels_panel"],
+[class*="Panel_panel"],
+[class*="Scroller_scroller"],
+[class*="scroller_scroller"] {
+  background-color: #0d0d0d !important;
+}
+
+/* Header area */
+[class*="Header_header"],
+[class*="Panels_header"] {
+  background-color: #111 !important;
+}
+
+/* Sandstone Item — default state: light text on dark bg */
+[class*="sandstone_Item_Item_item"] {
+  color: #e0e0e0 !important;
+}
+
+/* Sandstone uses an internal Item_bg child div to render the focus background.
+   It controls visibility via opacity (1 = focused, 0 = unfocused).
+   Override the color from light-gray to dark-blue so focused items are readable. */
+[class*="sandstone_Item_Item_bg"] {
+  background-color: #1a3a5c !important;
+}
+
+/* White text when focused */
+[class*="sandstone_Item_Item_item"]:focus,
+[class*="sandstone_Item_Item_item"]:hover {
+  color: #ffffff !important;
+  outline: 3px solid #4a90e2 !important;
+  outline-offset: -3px !important;
+}

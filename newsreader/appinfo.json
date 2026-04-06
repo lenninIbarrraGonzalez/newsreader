@@ -1,0 +1,11 @@
+{
+  "id": "com.lgtv.newsreader",
+  "version": "1.0.0",
+  "vendor": "LGTVDev",
+  "type": "web",
+  "main": "index.html",
+  "title": "TV News Reader",
+  "icon": "assets/icon.png",
+  "largeIcon": "assets/largeIcon.png",
+  "disableBackHistoryAPI": false
+}

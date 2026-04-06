@@ -1,0 +1,25 @@
+// Force dark theme throughout the app
+:global(html),
+:global(body),
+:global(#root) {
+	background-color: #0d0d0d !important;
+	color: #e0e0e0;
+}
+
+// Override Sandstone Panel backgrounds to dark
+:global(.enact_sandstone_Panels_Panels_panel__),
+:global([class*="panel__"]),
+:global([class*="Panel_panel__"]) {
+	background-color: #0d0d0d !important;
+}
+
+// Override Scroller background
+:global([class*="Scroller"]),
+:global([class*="scroller"]) {
+	background-color: #0d0d0d !important;
+}
+
+// Override BodyText color
+:global([class*="BodyText"]) {
+	color: #e0e0e0 !important;
+}
