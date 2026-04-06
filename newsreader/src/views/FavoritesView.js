@@ -1,4 +1,5 @@
 import {useCallback} from 'react';
+import PropTypes from 'prop-types';
 import {Header, Panel} from '@enact/sandstone/Panels';
 import Scroller from '@enact/sandstone/Scroller';
 import BodyText from '@enact/sandstone/BodyText';
@@ -47,6 +48,15 @@ const FavoritesView = ({favs, onSelectArticle, onBack}) => {
 			)}
 		</Panel>
 	);
+};
+
+FavoritesView.propTypes = {
+	favs: PropTypes.shape({
+		favorites: PropTypes.array,
+		clearAll: PropTypes.func,
+	}),
+	onSelectArticle: PropTypes.func.isRequired,
+	onBack: PropTypes.func.isRequired,
 };
 
 export default FavoritesView;

@@ -1,11 +1,43 @@
-import {useState, useCallback} from 'react';
+import {useState, useCallback, Component} from 'react';
 import ThemeDecorator from '@enact/sandstone/ThemeDecorator';
 import Panels from '@enact/sandstone/Panels';
+import BodyText from '@enact/sandstone/BodyText';
+import Button from '@enact/sandstone/Button';
 import SourcesView from '../views/SourcesView';
 import FeedView from '../views/FeedView';
 import DetailView from '../views/DetailView';
 import FavoritesView from '../views/FavoritesView';
 import {useFavorites} from '../hooks/useFavorites';
+
+class ErrorBoundary extends Component {
+	constructor (props) {
+		super(props);
+		this.state = {hasError: false, message: ''};
+	}
+
+	static getDerivedStateFromError (error) {
+		return {hasError: true, message: error.message};
+	}
+
+	handleReset = () => {
+		this.setState({hasError: false, message: ''});
+	};
+
+	render () {
+		if (this.state.hasError) {
+			return (
+				<div style={{padding: '80px', color: '#f0f0f0', textAlign: 'center'}}>
+					<BodyText>Something went wrong. Please restart the app.</BodyText>
+					<BodyText style={{fontSize: '28px', color: '#888', marginTop: '16px'}}>
+						{this.state.message}
+					</BodyText>
+					<Button onClick={this.handleReset} style={{marginTop: '40px'}}>Try Again</Button>
+				</div>
+			);
+		}
+		return this.props.children;
+	}
+}
 
 const PANEL_SOURCES = 0;
 const PANEL_FEED = 1;
@@ -39,28 +71,30 @@ const App = () => {
 	}, []);
 
 	return (
-		<Panels index={panelIndex} onBack={handleBack}>
-			<SourcesView
-				onSelectSource={handleSelectSource}
-				onOpenFavorites={handleOpenFavorites}
-			/>
-			<FeedView
-				source={selectedSource}
-				onSelectArticle={handleSelectArticle}
-				onBack={handleBack}
-			/>
-			<DetailView
-				article={selectedArticle}
-				source={articleSource}
-				favs={favs}
-				onBack={handleBack}
-			/>
-			<FavoritesView
-				favs={favs}
-				onSelectArticle={handleSelectArticle}
-				onBack={handleBack}
-			/>
-		</Panels>
+		<ErrorBoundary>
+			<Panels index={panelIndex} onBack={handleBack}>
+				<SourcesView
+					onSelectSource={handleSelectSource}
+					onOpenFavorites={handleOpenFavorites}
+				/>
+				<FeedView
+					source={selectedSource}
+					onSelectArticle={handleSelectArticle}
+					onBack={handleBack}
+				/>
+				<DetailView
+					article={selectedArticle}
+					source={articleSource}
+					favs={favs}
+					onBack={handleBack}
+				/>
+				<FavoritesView
+					favs={favs}
+					onSelectArticle={handleSelectArticle}
+					onBack={handleBack}
+				/>
+			</Panels>
+		</ErrorBoundary>
 	);
 };
 

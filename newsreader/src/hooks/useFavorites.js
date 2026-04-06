@@ -28,9 +28,14 @@ export function useFavorites () {
 		setFavorites(prev => {
 			const id = `${sourceId}::${article.link}`;
 			if (prev.some(f => f.id === id)) return prev;
+			// Store only essential metadata to reduce localStorage usage
 			const entry = {
-				...article,
 				id,
+				title: article.title,
+				link: article.link,
+				imageUrl: article.imageUrl,
+				pubDate: article.pubDate,
+				description: article.description ? article.description.slice(0, 300) : '',
 				sourceId,
 				sourceLabel,
 				savedAt: new Date().toISOString(),

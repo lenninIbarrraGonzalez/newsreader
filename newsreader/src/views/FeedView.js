@@ -1,4 +1,5 @@
 import {useCallback} from 'react';
+import PropTypes from 'prop-types';
 import {Header, Panel} from '@enact/sandstone/Panels';
 import Scroller from '@enact/sandstone/Scroller';
 import Spinner from '@enact/sandstone/Spinner';
@@ -50,6 +51,16 @@ const FeedView = ({source, onSelectArticle, onBack}) => {
 			)}
 		</Panel>
 	);
+};
+
+FeedView.propTypes = {
+	source: PropTypes.shape({
+		id: PropTypes.string,
+		label: PropTypes.string,
+		rawUrl: PropTypes.string,
+	}),
+	onSelectArticle: PropTypes.func.isRequired,
+	onBack: PropTypes.func.isRequired,
 };
 
 export default FeedView;

@@ -1,3 +1,4 @@
+/* global navigator */
 import {useState, useEffect, useCallback} from 'react';
 import {parseRss} from '../services/rssParser';
 
@@ -22,12 +23,16 @@ const PROXIES = [
 	},
 ];
 
+const FEED_TIMEOUT_MS = 10000;
+
 async function fetchFeed (rawUrl) {
 	let lastError = null;
 
 	for (const proxy of PROXIES) {
 		try {
-			const res = await fetch(proxy.buildUrl(rawUrl));
+			const res = await fetch(proxy.buildUrl(rawUrl), {
+				signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
+			});
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			const xmlString = await proxy.extractXml(res);
 			if (!xmlString || xmlString.trim().length === 0) throw new Error('Empty response');
@@ -47,6 +52,11 @@ export function useFeed (source) {
 
 	const load = useCallback(async () => {
 		if (!source) return;
+		if (!navigator.onLine) {
+			setError('No internet connection. Please check your network.');
+			setItems([]);
+			return;
+		}
 		setLoading(true);
 		setError(null);
 		try {

@@ -1,13 +1,29 @@
 import {useState, useCallback} from 'react';
+import PropTypes from 'prop-types';
 import {Header, Panel} from '@enact/sandstone/Panels';
 import Scroller from '@enact/sandstone/Scroller';
 import Image from '@enact/sandstone/Image';
 import BodyText from '@enact/sandstone/BodyText';
 import Button from '@enact/sandstone/Button';
+import LS2Request from '@enact/webos/LS2Request';
 import FavoriteButton from '../components/FavoriteButton/FavoriteButton';
 import TeleprompterScroller from '../components/TeleprompterScroller/TeleprompterScroller';
 import {fetchArticleText} from '../services/articleFetcher';
 import css from './Views.module.less';
+
+const openUrl = (url) => {
+	if (window.PalmSystem) {
+		new LS2Request().send({
+			service: 'luna://com.webos.applicationManager',
+			method: 'launch',
+			parameters: {id: 'com.webos.app.browser', params: {target: url}},
+			onSuccess: () => {},
+			onFailure: () => {}
+		});
+	} else {
+		window.open(url, '_blank');
+	}
+};
 
 const DetailView = ({article, source, favs, onBack}) => {
 	const [teleprompter, setTeleprompter] = useState(false);
@@ -28,8 +44,18 @@ const DetailView = ({article, source, favs, onBack}) => {
 		setTeleprompterText('');
 	}, []);
 	const handleOpenLink = useCallback(() => {
-		if (article) window.open(article.link, '_blank');
+		if (article) openUrl(article.link);
 	}, [article]);
+
+	const fav = isFavorite ? isFavorite(article?.link, source?.id) : false;
+
+	const handleToggleFav = useCallback(() => {
+		if (fav) {
+			if (removeFavorite) removeFavorite(`${source?.id}::${article?.link}`);
+		} else {
+			if (addFavorite) addFavorite(article, source?.id, source?.label);
+		}
+	}, [fav, removeFavorite, addFavorite, source, article]);
 
 	if (!article) {
 		return (
@@ -42,16 +68,6 @@ const DetailView = ({article, source, favs, onBack}) => {
 			</Panel>
 		);
 	}
-
-	const fav = isFavorite ? isFavorite(article.link, source?.id) : false;
-
-	const handleToggleFav = () => {
-		if (fav) {
-			if (removeFavorite) removeFavorite(`${source?.id}::${article.link}`);
-		} else {
-			if (addFavorite) addFavorite(article, source?.id, source?.label);
-		}
-	};
 
 
 	return (
@@ -94,7 +110,7 @@ const DetailView = ({article, source, favs, onBack}) => {
 					<div className={css.teleprompterMeta}>{source?.label} &mdash; {article.pubDate}</div>
 					<div className={css.teleprompterDivider} />
 					{loadingText
-						? <div className={css.teleprompterBody}>Cargando artículo completo…</div>
+						? <div className={css.teleprompterBody}>Loading full article…</div>
 						: <div className={css.teleprompterBody}>{teleprompterText}</div>
 					}
 					{!loadingText && <div className={css.teleprompterEnd}>— Fin del artículo —</div>}
@@ -102,6 +118,26 @@ const DetailView = ({article, source, favs, onBack}) => {
 			)}
 		</Panel>
 	);
+};
+
+DetailView.propTypes = {
+	article: PropTypes.shape({
+		title: PropTypes.string,
+		description: PropTypes.string,
+		pubDate: PropTypes.string,
+		imageUrl: PropTypes.string,
+		link: PropTypes.string,
+	}),
+	source: PropTypes.shape({
+		id: PropTypes.string,
+		label: PropTypes.string,
+	}),
+	favs: PropTypes.shape({
+		addFavorite: PropTypes.func,
+		removeFavorite: PropTypes.func,
+		isFavorite: PropTypes.func,
+	}),
+	onBack: PropTypes.func.isRequired,
 };
 
 export default DetailView;

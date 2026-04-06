@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import {Header, Panel} from '@enact/sandstone/Panels';
 import Scroller from '@enact/sandstone/Scroller';
 import Button from '@enact/sandstone/Button';
@@ -31,5 +32,10 @@ const SourcesView = ({onSelectSource, onOpenFavorites}) => (
 		</Scroller>
 	</Panel>
 );
+
+SourcesView.propTypes = {
+	onSelectSource: PropTypes.func.isRequired,
+	onOpenFavorites: PropTypes.func.isRequired,
+};
 
 export default SourcesView;

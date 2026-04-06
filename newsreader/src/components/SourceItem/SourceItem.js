@@ -1,4 +1,5 @@
 import {useCallback} from 'react';
+import PropTypes from 'prop-types';
 import Item from '@enact/sandstone/Item';
 import css from './SourceItem.module.less';
 
@@ -28,6 +29,16 @@ const SourceItem = ({source, onSelect}) => {
 			{source.label}
 		</Item>
 	);
+};
+
+SourceItem.propTypes = {
+	source: PropTypes.shape({
+		id: PropTypes.string.isRequired,
+		label: PropTypes.string.isRequired,
+		category: PropTypes.string.isRequired,
+		rawUrl: PropTypes.string.isRequired,
+	}).isRequired,
+	onSelect: PropTypes.func.isRequired,
 };
 
 export default SourceItem;

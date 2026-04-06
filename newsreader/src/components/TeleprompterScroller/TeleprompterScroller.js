@@ -1,23 +1,28 @@
+/* global requestAnimationFrame, cancelAnimationFrame */
 import {useEffect, useRef, useState, useCallback} from 'react';
+import PropTypes from 'prop-types';
 import Spotlight from '@enact/spotlight';
 import Button from '@enact/sandstone/Button';
 import css from './TeleprompterScroller.module.less';
 
 const MIN_SPEED = 1;
 const MAX_SPEED = 5;
-// Scroll interval in ms — 16ms ≈ 60fps ceiling regardless of RAF throttling
-const TICK_INTERVAL = 16;
 
 const TeleprompterScroller = ({children, onExit}) => {
 	const containerRef = useRef(null);
-	const intervalRef = useRef(null);
+	const rafRef = useRef(null);
 	const [playing, setPlaying] = useState(true);
 	const [speed, setSpeed] = useState(2);
 	const speedRef = useRef(speed);
+	const playingRef = useRef(playing);
 
 	useEffect(() => {
 		speedRef.current = speed;
 	}, [speed]);
+
+	useEffect(() => {
+		playingRef.current = playing;
+	}, [playing]);
 
 	useEffect(() => {
 		Spotlight.pause();
@@ -25,22 +30,26 @@ const TeleprompterScroller = ({children, onExit}) => {
 	}, []);
 
 	useEffect(() => {
-		if (playing) {
-			intervalRef.current = setInterval(() => {
-				if (containerRef.current) {
-					const el = containerRef.current;
-					if (el.scrollTop < el.scrollHeight - el.clientHeight) {
-						el.scrollTop += speedRef.current;
-					} else {
-						setPlaying(false);
-					}
+		const tick = () => {
+			if (!playingRef.current) return;
+			if (containerRef.current) {
+				const el = containerRef.current;
+				if (el.scrollTop < el.scrollHeight - el.clientHeight) {
+					el.scrollTop += speedRef.current;
+					rafRef.current = requestAnimationFrame(tick);
+				} else {
+					setPlaying(false);
 				}
-			}, TICK_INTERVAL);
+			}
+		};
+
+		if (playing) {
+			rafRef.current = requestAnimationFrame(tick);
 		} else {
-			clearInterval(intervalRef.current);
+			cancelAnimationFrame(rafRef.current);
 		}
 
-		return () => clearInterval(intervalRef.current);
+		return () => cancelAnimationFrame(rafRef.current);
 	}, [playing]);
 
 	const handleKeyDown = useCallback((e) => {
@@ -88,6 +97,11 @@ const TeleprompterScroller = ({children, onExit}) => {
 			</div>
 		</div>
 	);
+};
+
+TeleprompterScroller.propTypes = {
+	children: PropTypes.node.isRequired,
+	onExit: PropTypes.func.isRequired,
 };
 
 export default TeleprompterScroller;

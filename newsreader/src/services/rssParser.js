@@ -3,9 +3,8 @@ const MAX_ITEMS = 30;
 
 function stripHtml (html) {
 	if (!html) return '';
-	const div = document.createElement('div');
-	div.innerHTML = html;
-	return div.textContent || div.innerText || '';
+	const doc = new DOMParser().parseFromString(html, 'text/html');
+	return doc.body.textContent || '';
 }
 
 function formatDate (dateStr) {
@@ -75,7 +74,7 @@ function parseRss2 (doc) {
 		return {
 			id: link,
 			title,
-			description: description.slice(0, 2000),
+			description: description.length > 2000 ? description.slice(0, 2000) + '…' : description,
 			pubDate,
 			link,
 			imageUrl,
@@ -101,7 +100,7 @@ function parseAtom (doc) {
 		return {
 			id: link,
 			title,
-			description: description.slice(0, 2000),
+			description: description.length > 2000 ? description.slice(0, 2000) + '…' : description,
 			pubDate,
 			link,
 			imageUrl,
