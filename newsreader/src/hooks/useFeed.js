@@ -4,7 +4,7 @@ import {parseRss} from '../services/rssParser';
 import {proxyFetch} from '../utils/proxyFetch';
 import {getCachedFeed, setCachedFeed, invalidateFeedCache} from '../utils/feedCache';
 
-async function fetchFeed (rawUrl) {
+export async function fetchFeed (rawUrl) {
 	const xmlString = await proxyFetch(rawUrl);
 	return parseRss(xmlString);
 }

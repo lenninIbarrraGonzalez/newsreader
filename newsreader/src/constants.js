@@ -21,7 +21,7 @@ export const LIMITS = {
 };
 
 export const TIMEOUTS = {
-	FEED_MS: 20000,
+	FEED_MS: 10000,
 	ARTICLE_MS: 8000,
 	FEED_CACHE_TTL_MS: 5 * 60 * 1000, // 5 minutes
 };

@@ -18,7 +18,6 @@ const NewsCard = ({article, onSelect, style}) => {
 					className={css.img}
 					src={article.imageUrl || PLACEHOLDER}
 					alt=""
-					loading="lazy"
 					onError={handleImgError}
 				/>
 			</div>

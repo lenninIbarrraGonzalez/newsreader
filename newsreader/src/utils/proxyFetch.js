@@ -44,22 +44,27 @@ export async function proxyFetch (rawUrl, timeoutMs = TIMEOUTS.FEED_MS) {
 		}
 	}
 
-	for (const proxy of CORS_PROXIES) {
+	const proxyRace = CORS_PROXIES.map(proxy => {
 		const controller = new AbortController();
-		const proxyTimer = setTimeout(() => controller.abort(), timeoutMs);
-		try {
-			const res = await fetch(proxy.buildUrl(rawUrl), {signal: controller.signal});
-			clearTimeout(proxyTimer);
-			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			const body = await proxy.extractBody(res);
-			if (!body || body.trim().length === 0) throw new Error('Empty response');
-			if (body.length > LIMITS.MAX_RESPONSE_BYTES) throw new Error('Response too large');
-			return body;
-		} catch (err) {
-			clearTimeout(proxyTimer);
-			lastError = err;
-		}
-	}
+		const timer = setTimeout(() => controller.abort(), timeoutMs);
+		return fetch(proxy.buildUrl(rawUrl), {signal: controller.signal})
+			.then(async res => {
+				clearTimeout(timer);
+				if (!res.ok) throw new Error(`HTTP ${res.status}`);
+				const body = await proxy.extractBody(res);
+				if (!body || body.trim().length === 0) throw new Error('Empty response');
+				if (body.length > LIMITS.MAX_RESPONSE_BYTES) throw new Error('Response too large');
+				return body;
+			})
+			.catch(err => {
+				clearTimeout(timer);
+				throw err;
+			});
+	});
 
-	throw new Error(lastError?.message || 'All proxies failed');
+	try {
+		return await Promise.any(proxyRace);
+	} catch (err) {
+		throw new Error(lastError?.message || 'All proxies failed');
+	}
 }
