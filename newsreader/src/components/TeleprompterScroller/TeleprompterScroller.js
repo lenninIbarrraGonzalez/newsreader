@@ -11,7 +11,7 @@ const MAX_SPEED = 5;
 const TeleprompterScroller = ({children, onExit}) => {
 	const containerRef = useRef(null);
 	const rafRef = useRef(null);
-	const [playing, setPlaying] = useState(true);
+	const [playing, setPlaying] = useState(false);
 	const [speed, setSpeed] = useState(2);
 	const speedRef = useRef(speed);
 	const playingRef = useRef(playing);
