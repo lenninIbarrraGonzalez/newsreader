@@ -27,6 +27,8 @@ function classifyError (err) {
 	return err.message || 'Failed to load feed.';
 }
 
+const MAX_RETRIES = 2;
+
 export function useFeed (source) {
 	const [items, setItems] = useState([]);
 	const [loading, setLoading] = useState(false);
@@ -50,16 +52,24 @@ export function useFeed (source) {
 		}
 		setLoading(true);
 		setError(null);
-		try {
-			const results = await fetchFeed(source.rawUrl);
-			setCachedFeed(source.rawUrl, results);
-			setItems(results);
-		} catch (err) {
-			setError(classifyError(err));
-			setItems([]);
-		} finally {
-			setLoading(false);
+		let lastErr = null;
+		for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+			try {
+				if (attempt > 0) {
+					await new Promise(r => setTimeout(r, attempt * 2000));
+				}
+				const results = await fetchFeed(source.rawUrl);
+				setCachedFeed(source.rawUrl, results);
+				setItems(results);
+				setLoading(false);
+				return;
+			} catch (err) {
+				lastErr = err;
+			}
 		}
+		setError(classifyError(lastErr));
+		setItems([]);
+		setLoading(false);
 	}, [source]);
 
 	const reload = useCallback(() => {

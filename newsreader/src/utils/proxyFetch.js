@@ -25,30 +25,38 @@ export const CORS_PROXIES = [
 	},
 ];
 
-// On webOS TV: uses the native Luna HTTP service (no CORS, no third parties).
-// In browser/dev: falls back to CORS proxies.
+// On webOS TV: tries the native Luna HTTP service first (no CORS, no third parties),
+// then falls back to CORS proxies if the direct fetch fails.
+// In browser/dev: uses CORS proxies directly.
 // Throws with the last error message if all options fail.
 export async function proxyFetch (rawUrl, timeoutMs = TIMEOUTS.FEED_MS) {
 	if (!isValidHttpUrl(rawUrl)) {
 		throw new Error('Invalid URL');
 	}
-	if (isWebOS()) {
-		return webOSFetch(rawUrl, timeoutMs);
-	}
 
 	let lastError = null;
 
-	for (const proxy of CORS_PROXIES) {
+	if (isWebOS()) {
 		try {
-			const res = await fetch(proxy.buildUrl(rawUrl), {
-				signal: AbortSignal.timeout(timeoutMs),
-			});
+			return await webOSFetch(rawUrl, timeoutMs);
+		} catch (err) {
+			lastError = err;
+		}
+	}
+
+	for (const proxy of CORS_PROXIES) {
+		const controller = new AbortController();
+		const proxyTimer = setTimeout(() => controller.abort(), timeoutMs);
+		try {
+			const res = await fetch(proxy.buildUrl(rawUrl), {signal: controller.signal});
+			clearTimeout(proxyTimer);
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			const body = await proxy.extractBody(res);
 			if (!body || body.trim().length === 0) throw new Error('Empty response');
 			if (body.length > LIMITS.MAX_RESPONSE_BYTES) throw new Error('Response too large');
 			return body;
 		} catch (err) {
+			clearTimeout(proxyTimer);
 			lastError = err;
 		}
 	}
