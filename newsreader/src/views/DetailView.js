@@ -1,17 +1,19 @@
 import {useState, useCallback} from 'react';
-import PropTypes from 'prop-types';
 import {Header, Panel} from '@enact/sandstone/Panels';
 import Scroller from '@enact/sandstone/Scroller';
 import Image from '@enact/sandstone/Image';
 import BodyText from '@enact/sandstone/BodyText';
 import Button from '@enact/sandstone/Button';
 import LS2Request from '@enact/webos/LS2Request';
+import {useAppContext} from '../context/AppContext';
 import FavoriteButton from '../components/FavoriteButton/FavoriteButton';
 import TeleprompterScroller from '../components/TeleprompterScroller/TeleprompterScroller';
 import {fetchArticleText} from '../services/articleFetcher';
+import {isValidHttpUrl} from '../utils/urlValidator';
 import css from './Views.module.less';
 
 const openUrl = (url) => {
+	if (!isValidHttpUrl(url)) return;
 	if (window.PalmSystem) {
 		new LS2Request().send({
 			service: 'luna://com.webos.applicationManager',
@@ -21,15 +23,16 @@ const openUrl = (url) => {
 			onFailure: () => {}
 		});
 	} else {
-		window.open(url, '_blank');
+		window.open(url, '_blank', 'noopener,noreferrer');
 	}
 };
 
-const DetailView = ({article, source, favs, onBack}) => {
+const DetailView = () => {
+	const {selectedArticle: article, articleSource: source, favs, goBack} = useAppContext();
 	const [teleprompter, setTeleprompter] = useState(false);
 	const [teleprompterText, setTeleprompterText] = useState('');
 	const [loadingText, setLoadingText] = useState(false);
-	const {addFavorite, removeFavorite, isFavorite} = favs || {};
+	const {addFavorite, removeFavorite, isFavorite, saveError} = favs || {};
 
 	const handleOpenTeleprompter = useCallback(async () => {
 		setTeleprompter(true);
@@ -43,8 +46,9 @@ const DetailView = ({article, source, favs, onBack}) => {
 		setTeleprompter(false);
 		setTeleprompterText('');
 	}, []);
+
 	const handleOpenLink = useCallback(() => {
-		if (article) openUrl(article.link);
+		if (article && isValidHttpUrl(article.link)) openUrl(article.link);
 	}, [article]);
 
 	const fav = isFavorite ? isFavorite(article?.link, source?.id) : false;
@@ -62,20 +66,19 @@ const DetailView = ({article, source, favs, onBack}) => {
 			<Panel noCloseButton>
 				<Header
 					title="Article"
-					slotBefore={<Button icon="arrowlargeleft" iconOnly onClick={onBack} tooltipText="Back" />}
+					slotBefore={<Button icon="arrowlargeleft" iconOnly onClick={goBack} tooltipText="Back" />}
 				/>
 				<BodyText>No article selected.</BodyText>
 			</Panel>
 		);
 	}
 
-
 	return (
 		<Panel noCloseButton>
 			<Header
 				title={article.title}
 				slotBefore={
-					<Button icon="arrowlargeleft" iconOnly onClick={onBack} tooltipText="Back" />
+					<Button icon="arrowlargeleft" iconOnly onClick={goBack} tooltipText="Back" />
 				}
 				slotAfter={
 					<FavoriteButton isFav={fav} onToggle={handleToggleFav} />
@@ -103,6 +106,9 @@ const DetailView = ({article, source, favs, onBack}) => {
 						Open Article
 					</Button>
 				</div>
+				{saveError && (
+					<BodyText className={css.storageError}>{saveError}</BodyText>
+				)}
 			</Scroller>
 			{teleprompter && (
 				<TeleprompterScroller onExit={handleCloseTeleprompter}>
@@ -113,31 +119,11 @@ const DetailView = ({article, source, favs, onBack}) => {
 						? <div className={css.teleprompterBody}>Loading full article…</div>
 						: <div className={css.teleprompterBody}>{teleprompterText}</div>
 					}
-					{!loadingText && <div className={css.teleprompterEnd}>— Fin del artículo —</div>}
+					{!loadingText && <div className={css.teleprompterEnd}>— End of article —</div>}
 				</TeleprompterScroller>
 			)}
 		</Panel>
 	);
-};
-
-DetailView.propTypes = {
-	article: PropTypes.shape({
-		title: PropTypes.string,
-		description: PropTypes.string,
-		pubDate: PropTypes.string,
-		imageUrl: PropTypes.string,
-		link: PropTypes.string,
-	}),
-	source: PropTypes.shape({
-		id: PropTypes.string,
-		label: PropTypes.string,
-	}),
-	favs: PropTypes.shape({
-		addFavorite: PropTypes.func,
-		removeFavorite: PropTypes.func,
-		isFavorite: PropTypes.func,
-	}),
-	onBack: PropTypes.func.isRequired,
 };
 
 export default DetailView;

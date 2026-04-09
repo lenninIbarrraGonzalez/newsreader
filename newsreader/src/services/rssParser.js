@@ -1,5 +1,5 @@
 /* global DOMParser */
-const MAX_ITEMS = 30;
+import {LIMITS} from '../constants';
 
 function stripHtml (html) {
 	if (!html) return '';
@@ -39,7 +39,7 @@ function getImageFromItem (item) {
 	// Try to find an image URL inside description HTML
 	const description = item.querySelector('description, summary, content');
 	if (description) {
-		const match = (description.textContent || '').match(/https?:\/\/[^\s"']+\.(jpg|jpeg|png|webp|gif)/i);
+		const match = (description.innerHTML || '').match(/https?:\/\/[^\s"']+\.(jpg|jpeg|png|webp|gif)/i);
 		if (match) return match[0];
 	}
 	return null;
@@ -51,14 +51,14 @@ export function parseRss (xmlString) {
 
 	const parseError = doc.querySelector('parsererror');
 	if (parseError) {
-		throw new Error('XML parse error: ' + parseError.textContent);
+		throw new Error('XML parse error');
 	}
 
 	// Detect feed type
 	const isAtom = !!doc.querySelector('feed');
 	const items = isAtom ? parseAtom(doc) : parseRss2(doc);
 
-	return items.slice(0, MAX_ITEMS);
+	return items.slice(0, LIMITS.FEED_MAX_ITEMS);
 }
 
 function parseRss2 (doc) {
@@ -74,7 +74,7 @@ function parseRss2 (doc) {
 		return {
 			id: link,
 			title,
-			description: description.length > 2000 ? description.slice(0, 2000) + '…' : description,
+			description: description.length > LIMITS.FEED_DESC_MAX_LENGTH ? description.slice(0, LIMITS.FEED_DESC_MAX_LENGTH) + '…' : description,
 			pubDate,
 			link,
 			imageUrl,
@@ -100,7 +100,7 @@ function parseAtom (doc) {
 		return {
 			id: link,
 			title,
-			description: description.length > 2000 ? description.slice(0, 2000) + '…' : description,
+			description: description.length > LIMITS.FEED_DESC_MAX_LENGTH ? description.slice(0, LIMITS.FEED_DESC_MAX_LENGTH) + '…' : description,
 			pubDate,
 			link,
 			imageUrl,
