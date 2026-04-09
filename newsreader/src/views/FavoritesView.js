@@ -1,19 +1,26 @@
 import {useCallback} from 'react';
-import PropTypes from 'prop-types';
 import {Header, Panel} from '@enact/sandstone/Panels';
-import Scroller from '@enact/sandstone/Scroller';
-import BodyText from '@enact/sandstone/BodyText';
+import VirtualList from '@enact/sandstone/VirtualList';
 import Button from '@enact/sandstone/Button';
+import {useAppContext} from '../context/AppContext';
 import NewsCard from '../components/NewsCard/NewsCard';
+import ViewState from '../components/ViewState/ViewState';
+import {ITEM_SIZE} from '../constants';
 import css from './Views.module.less';
 
-const FavoritesView = ({favs, onSelectArticle, onBack}) => {
+const FavoritesView = () => {
+	const {favs, selectArticle, goBack} = useAppContext();
 	const {favorites, clearAll} = favs || {favorites: [], clearAll: () => {}};
 
-	const makeSelectHandler = useCallback((item) => {
-		const source = {id: item.sourceId, label: item.sourceLabel};
-		return () => onSelectArticle(item, source);
-	}, [onSelectArticle]);
+	const handleSelect = useCallback((article) => selectArticle(article, {id: article.sourceId, label: article.sourceLabel}), [selectArticle]);
+
+	const renderItem = useCallback(({index, ...rest}) => (
+		<NewsCard
+			{...rest}
+			article={favorites[index]}
+			onSelect={handleSelect}
+		/>
+	), [favorites, handleSelect]);
 
 	return (
 		<Panel noCloseButton>
@@ -21,7 +28,7 @@ const FavoritesView = ({favs, onSelectArticle, onBack}) => {
 				title="My Favorites"
 				subtitle={`${favorites.length} saved article${favorites.length !== 1 ? 's' : ''}`}
 				slotBefore={
-					<Button icon="arrowlargeleft" iconOnly onClick={onBack} tooltipText="Back" />
+					<Button icon="arrowlargeleft" iconOnly onClick={goBack} tooltipText="Back" />
 				}
 				slotAfter={
 					favorites.length > 0 ? (
@@ -31,32 +38,20 @@ const FavoritesView = ({favs, onSelectArticle, onBack}) => {
 					) : null
 				}
 			/>
-			{favorites.length === 0 ? (
-				<BodyText className={css.emptyState}>
-					No favorites saved yet. Press the star icon on any article to save it.
-				</BodyText>
-			) : (
-				<Scroller className={css.scroller}>
-					{favorites.map((item) => (
-						<NewsCard
-							key={item.id}
-							article={item}
-							onSelect={makeSelectHandler(item)}
-						/>
-					))}
-				</Scroller>
-			)}
+			<ViewState
+				empty={favorites.length === 0}
+				emptyMessage="No favorites saved yet. Press the star icon on any article to save it."
+			>
+				<VirtualList
+					className={css.scroller}
+					dataSize={favorites.length}
+					itemSize={ITEM_SIZE}
+					itemRenderer={renderItem}
+					spacing={8}
+				/>
+			</ViewState>
 		</Panel>
 	);
-};
-
-FavoritesView.propTypes = {
-	favs: PropTypes.shape({
-		favorites: PropTypes.array,
-		clearAll: PropTypes.func,
-	}),
-	onSelectArticle: PropTypes.func.isRequired,
-	onBack: PropTypes.func.isRequired,
 };
 
 export default FavoritesView;

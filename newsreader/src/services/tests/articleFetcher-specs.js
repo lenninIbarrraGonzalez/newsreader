@@ -29,6 +29,8 @@ function makeOkResponse (html) {
 	return {
 		ok: true,
 		text: jest.fn().mockResolvedValue(html),
+		// allorigins-json proxy calls res.json(), so include it too
+		json: jest.fn().mockResolvedValue({contents: html}),
 	};
 }
 
@@ -72,7 +74,8 @@ describe('fetchArticleText', () => {
 	test('returns null when all proxies fail with HTTP error', async () => {
 		global.fetch
 			.mockResolvedValueOnce(makeErrorResponse(500))
-			.mockResolvedValueOnce(makeErrorResponse(503));
+			.mockResolvedValueOnce(makeErrorResponse(503))
+			.mockResolvedValueOnce(makeErrorResponse(502));
 
 		const result = await fetchArticleText('https://example.com/article');
 
@@ -90,10 +93,8 @@ describe('fetchArticleText', () => {
 		expect(result).toBeNull();
 	});
 
-	test('returns null when both proxies throw (network error)', async () => {
-		global.fetch
-			.mockRejectedValueOnce(new Error('Network error'))
-			.mockRejectedValueOnce(new Error('Network error'));
+	test('returns null when all proxies throw (network error)', async () => {
+		global.fetch.mockRejectedValue(new Error('Network error'));
 
 		const result = await fetchArticleText('https://example.com/article');
 
@@ -102,9 +103,7 @@ describe('fetchArticleText', () => {
 
 	test('returns null when AbortError thrown (timeout)', async () => {
 		const abortError = new DOMException('The operation was aborted.', 'AbortError');
-		global.fetch
-			.mockRejectedValueOnce(abortError)
-			.mockRejectedValueOnce(abortError);
+		global.fetch.mockRejectedValue(abortError);
 
 		const result = await fetchArticleText('https://example.com/article');
 

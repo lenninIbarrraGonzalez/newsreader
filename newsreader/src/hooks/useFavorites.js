@@ -1,12 +1,10 @@
 /* global localStorage */
-import {useState, useCallback} from 'react';
-
-const STORAGE_KEY = 'com.lgtv.newsreader.favorites';
-const MAX_FAVORITES = 100;
+import {useState, useCallback, useRef} from 'react';
+import {STORAGE_KEYS, LIMITS} from '../constants';
 
 function load () {
 	try {
-		const raw = localStorage.getItem(STORAGE_KEY);
+		const raw = localStorage.getItem(STORAGE_KEYS.FAVORITES);
 		return raw ? JSON.parse(raw) : [];
 	} catch {
 		return [];
@@ -15,16 +13,22 @@ function load () {
 
 function save (items) {
 	try {
-		localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+		localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(items));
+		return true;
 	} catch {
-		// storage full or unavailable
+		return false; // storage full or unavailable
 	}
 }
 
 export function useFavorites () {
 	const [favorites, setFavorites] = useState(() => load());
+	const [saveError, setSaveError] = useState(null);
+	// Ref captures save result inside functional updater (runs synchronously in React)
+	const saveResultRef = useRef(true);
 
 	const addFavorite = useCallback((article, sourceId, sourceLabel) => {
+		saveResultRef.current = true;
+		setSaveError(null);
 		setFavorites(prev => {
 			const id = `${sourceId}::${article.link}`;
 			if (prev.some(f => f.id === id)) return prev;
@@ -35,14 +39,16 @@ export function useFavorites () {
 				link: article.link,
 				imageUrl: article.imageUrl,
 				pubDate: article.pubDate,
-				description: article.description ? article.description.slice(0, 300) : '',
+				description: article.description ? article.description.slice(0, LIMITS.DESC_TRUNCATE) : '',
 				sourceId,
 				sourceLabel,
 				savedAt: new Date().toISOString(),
 			};
-			const next = [entry, ...prev].slice(0, MAX_FAVORITES);
-			save(next);
-			return next;
+			const next = [entry, ...prev].slice(0, LIMITS.MAX_FAVORITES);
+			const saved = save(next);
+			saveResultRef.current = saved;
+			if (!saved) setSaveError('Could not save to storage. Storage may be full.');
+			return saved ? next : prev;
 		});
 	}, []);
 
@@ -64,5 +70,5 @@ export function useFavorites () {
 		setFavorites([]);
 	}, []);
 
-	return {favorites, addFavorite, removeFavorite, isFavorite, clearAll};
+	return {favorites, addFavorite, removeFavorite, isFavorite, clearAll, saveError};
 }

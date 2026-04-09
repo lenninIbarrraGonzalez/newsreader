@@ -30,11 +30,12 @@ describe('NewsCard', () => {
 		expect(screen.getByText('6 abr 2026')).toBeInTheDocument();
 	});
 
-	test('calls onSelect when clicked', () => {
+	test('calls onSelect with article when clicked', () => {
 		const onSelect = jest.fn();
 		render(<NewsCard article={mockArticle} onSelect={onSelect} />);
 		fireEvent.click(screen.getByText('Test Article Title'));
 		expect(onSelect).toHaveBeenCalledTimes(1);
+		expect(onSelect).toHaveBeenCalledWith(mockArticle);
 	});
 
 	test('renders placeholder image when imageUrl is missing', () => {

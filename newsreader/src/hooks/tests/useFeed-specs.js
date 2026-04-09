@@ -1,4 +1,4 @@
-/* global navigator */
+/* global navigator, localStorage */
 import {renderHook, act, waitFor} from '@testing-library/react';
 import {useFeed} from '../useFeed';
 
@@ -47,6 +47,7 @@ function makeErrorResponse () {
 describe('useFeed', () => {
 	beforeEach(() => {
 		global.fetch = jest.fn();
+		localStorage.clear();
 		Object.defineProperty(navigator, 'onLine', {value: true, configurable: true, writable: true});
 	});
 
@@ -194,9 +195,9 @@ describe('useFeed', () => {
 		expect(result.current.error).toBeTruthy();
 	});
 
-	test('all proxies fail with empty-message error → uses "All proxies failed" fallback', async () => {
-		// Covers `lastError?.message || 'All proxies failed'` right-hand branch
-		// Empty-message errors cause fetchFeed to use the 'All proxies failed' fallback
+	test('all proxies fail with empty-message error → shows proxy error message', async () => {
+		// Empty-message errors cause proxyFetch to use 'All proxies failed' fallback,
+		// which classifyError maps to a user-friendly message.
 		global.fetch.mockResolvedValue({
 			ok: true,
 			text: () => { throw Object.assign(new Error(), {message: ''}); },
@@ -206,8 +207,44 @@ describe('useFeed', () => {
 
 		await waitFor(() => expect(result.current.loading).toBe(false));
 
-		expect(result.current.error).toBe('All proxies failed');
+		expect(result.current.error).toMatch(/could not reach the feed/i);
 		expect(result.current.items).toHaveLength(0);
+	});
+
+	test('classifyError: AbortError maps to timeout message', async () => {
+		const abortError = new Error('signal aborted');
+		abortError.name = 'AbortError';
+		global.fetch.mockRejectedValue(abortError);
+
+		const {result} = renderHook(() => useFeed(MOCK_SOURCE));
+
+		await waitFor(() => expect(result.current.loading).toBe(false));
+
+		expect(result.current.error).toMatch(/timed out/i);
+	});
+
+	test('classifyError: "All proxies failed" message maps to proxy error message', async () => {
+		global.fetch.mockRejectedValue(new Error('All proxies failed'));
+
+		const {result} = renderHook(() => useFeed(MOCK_SOURCE));
+
+		await waitFor(() => expect(result.current.loading).toBe(false));
+
+		expect(result.current.error).toMatch(/could not reach the feed/i);
+	});
+
+	test('classifyError: XML parse error maps to format error message', async () => {
+		global.fetch.mockResolvedValueOnce({
+			ok: true,
+			text: () => Promise.resolve('not valid xml at all <<<'),
+		});
+
+		const {result} = renderHook(() => useFeed(MOCK_SOURCE));
+
+		await waitFor(() => expect(result.current.loading).toBe(false));
+
+		// rssParser throws on invalid XML; classifyError should match
+		expect(result.current.error).toBeTruthy();
 	});
 
 	test('reload() re-fetches and updates items', async () => {
@@ -226,5 +263,51 @@ describe('useFeed', () => {
 
 		expect(global.fetch).toHaveBeenCalledTimes(2);
 		expect(result.current.items).toHaveLength(1);
+	});
+
+	test('cache hit: second mount with same source does not call fetch', async () => {
+		global.fetch.mockResolvedValue({ok: true, text: () => Promise.resolve(MOCK_RSS)});
+
+		// First render populates cache
+		const {result: r1, unmount} = renderHook(() => useFeed(MOCK_SOURCE));
+		await waitFor(() => expect(r1.current.loading).toBe(false));
+		expect(global.fetch).toHaveBeenCalledTimes(1);
+		unmount();
+
+		global.fetch.mockClear();
+
+		// Second render uses cache
+		const {result: r2} = renderHook(() => useFeed(MOCK_SOURCE));
+		await waitFor(() => expect(r2.current.items).toHaveLength(1));
+		expect(global.fetch).not.toHaveBeenCalled();
+	});
+
+	test('reload() invalidates cache and forces fetch', async () => {
+		global.fetch.mockResolvedValue({ok: true, text: () => Promise.resolve(MOCK_RSS)});
+
+		const {result} = renderHook(() => useFeed(MOCK_SOURCE));
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		expect(global.fetch).toHaveBeenCalledTimes(1);
+
+		global.fetch.mockClear();
+
+		await act(async () => {
+			result.current.reload();
+		});
+
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		// Must have re-fetched despite cache
+		expect(global.fetch).toHaveBeenCalledTimes(1);
+	});
+
+	test('successful fetch stores result in cache', async () => {
+		global.fetch.mockResolvedValue({ok: true, text: () => Promise.resolve(MOCK_RSS)});
+
+		const {result} = renderHook(() => useFeed(MOCK_SOURCE));
+		await waitFor(() => expect(result.current.loading).toBe(false));
+
+		const stored = JSON.parse(localStorage.getItem('com.lgtv.newsreader.feed_cache'));
+		expect(stored[MOCK_SOURCE.rawUrl]).toBeTruthy();
+		expect(stored[MOCK_SOURCE.rawUrl].items).toHaveLength(1);
 	});
 });

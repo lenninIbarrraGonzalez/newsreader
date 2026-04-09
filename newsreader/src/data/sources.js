@@ -30,15 +30,15 @@ export const SOURCES = [
 		category: 'Science',
 	},
 	{
-		id: 'hn',
-		label: 'Hacker News',
-		rawUrl: 'https://hnrss.org/frontpage',
+		id: 'ars-technica',
+		label: 'Ars Technica',
+		rawUrl: 'https://feeds.arstechnica.com/arstechnica/index',
 		category: 'Tech',
 	},
 	{
-		id: 'reuters-world',
-		label: 'Reuters World',
-		rawUrl: 'https://feeds.reuters.com/reuters/worldNews',
+		id: 'guardian-world',
+		label: 'The Guardian',
+		rawUrl: 'https://www.theguardian.com/world/rss',
 		category: 'World',
 	},
 ];

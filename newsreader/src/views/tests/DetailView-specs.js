@@ -6,11 +6,15 @@ import DetailView from '../DetailView';
 jest.mock('../../services/articleFetcher');
 import {fetchArticleText} from '../../services/articleFetcher';
 
-// Mock LS2Request — return a class whose instances have .send()
+// Mock LS2Request
 jest.mock('@enact/webos/LS2Request');
 import LS2Request from '@enact/webos/LS2Request';
 
-// Spotlight is auto-mocked from src/__mocks__/@enact/spotlight.js
+// Mock AppContext
+jest.mock('../../context/AppContext', () => ({
+	useAppContext: jest.fn(),
+}));
+import {useAppContext} from '../../context/AppContext';
 
 // Mock requestAnimationFrame
 beforeAll(() => {
@@ -37,24 +41,36 @@ const mockFavs = {
 	addFavorite: jest.fn(),
 	removeFavorite: jest.fn(),
 	isFavorite: jest.fn().mockReturnValue(false),
+	saveError: null,
 };
+
+const mockContext = (overrides = {}) => ({
+	selectedArticle: mockArticle,
+	articleSource: mockSource,
+	favs: mockFavs,
+	goBack: jest.fn(),
+	...overrides,
+});
 
 describe('DetailView — no article', () => {
 	test('renders "No article selected." when article is null', () => {
-		render(<DetailView article={null} source={null} favs={mockFavs} onBack={jest.fn()} />);
+		useAppContext.mockReturnValue(mockContext({selectedArticle: null}));
+		render(<DetailView />);
 		expect(screen.getByText('No article selected.')).toBeInTheDocument();
 	});
 
 	test('renders back button when article is null', () => {
-		render(<DetailView article={null} source={null} favs={mockFavs} onBack={jest.fn()} />);
+		useAppContext.mockReturnValue(mockContext({selectedArticle: null}));
+		render(<DetailView />);
 		expect(screen.getAllByRole('button').length).toBeGreaterThan(0);
 	});
 
-	test('calls onBack when back button clicked with no article', () => {
-		const onBack = jest.fn();
-		render(<DetailView article={null} source={null} favs={mockFavs} onBack={onBack} />);
+	test('calls goBack when back button clicked with no article', () => {
+		const goBack = jest.fn();
+		useAppContext.mockReturnValue(mockContext({selectedArticle: null, goBack}));
+		render(<DetailView />);
 		fireEvent.click(screen.getAllByRole('button')[0]);
-		expect(onBack).toHaveBeenCalledTimes(1);
+		expect(goBack).toHaveBeenCalledTimes(1);
 	});
 });
 
@@ -66,58 +82,57 @@ describe('DetailView — with article', () => {
 		mockFavs.removeFavorite.mockClear();
 		mockFavs.isFavorite.mockReturnValue(false);
 		delete window.PalmSystem;
+		useAppContext.mockReturnValue(mockContext());
 	});
 
 	test('renders without crashing', () => {
-		render(<DetailView article={mockArticle} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
+		render(<DetailView />);
 	});
 
 	test('displays article title in header', () => {
-		render(<DetailView article={mockArticle} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
+		render(<DetailView />);
 		expect(screen.getByText('Test Article Title')).toBeInTheDocument();
 	});
 
 	test('displays article description', () => {
-		render(<DetailView article={mockArticle} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
+		render(<DetailView />);
 		expect(screen.getByText('Article description text.')).toBeInTheDocument();
 	});
 
 	test('displays source label and pubDate', () => {
-		render(<DetailView article={mockArticle} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
+		render(<DetailView />);
 		expect(screen.getByText(/BBC News/)).toBeInTheDocument();
 		expect(screen.getByText(/6 abr 2026/)).toBeInTheDocument();
 	});
 
 	test('renders Teleprompter Mode button', () => {
-		render(<DetailView article={mockArticle} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
+		render(<DetailView />);
 		expect(screen.getByText('Teleprompter Mode')).toBeInTheDocument();
 	});
 
 	test('renders Open Article button', () => {
-		render(<DetailView article={mockArticle} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
+		render(<DetailView />);
 		expect(screen.getByText('Open Article')).toBeInTheDocument();
 	});
 
 	test('does not render image when imageUrl is absent', () => {
-		const articleNoImg = {...mockArticle, imageUrl: null};
-		render(<DetailView article={articleNoImg} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
-		// Image component is not rendered — no img role present from Sandstone Image
+		useAppContext.mockReturnValue(mockContext({selectedArticle: {...mockArticle, imageUrl: null}}));
+		render(<DetailView />);
 		expect(screen.queryByRole('img')).not.toBeInTheDocument();
 	});
 
 	test('calls addFavorite when FavoriteButton clicked and not favorited', () => {
 		mockFavs.isFavorite.mockReturnValue(false);
-		render(<DetailView article={mockArticle} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
-		// Button order in DetailView header: [0]=Back, [1]=FavoriteButton
+		render(<DetailView />);
 		const allButtons = screen.getAllByRole('button');
-		// FavoriteButton is the only icon-only button in slotAfter (index 1)
 		fireEvent.click(allButtons[1]);
 		expect(mockFavs.addFavorite).toHaveBeenCalledWith(mockArticle, 'bbc', 'BBC News');
 	});
 
 	test('calls removeFavorite when FavoriteButton clicked and already favorited', () => {
 		mockFavs.isFavorite.mockReturnValue(true);
-		render(<DetailView article={mockArticle} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
+		useAppContext.mockReturnValue(mockContext({favs: {...mockFavs, isFavorite: jest.fn().mockReturnValue(true)}}));
+		render(<DetailView />);
 		const allButtons = screen.getAllByRole('button');
 		fireEvent.click(allButtons[1]);
 		expect(mockFavs.removeFavorite).toHaveBeenCalledWith('bbc::https://example.com/article');
@@ -125,9 +140,8 @@ describe('DetailView — with article', () => {
 
 	test('opens teleprompter overlay when Teleprompter Mode clicked', async () => {
 		fetchArticleText.mockResolvedValue('Full article text here...');
-		render(<DetailView article={mockArticle} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
+		render(<DetailView />);
 		fireEvent.click(screen.getByText('Teleprompter Mode'));
-		// Overlay should appear with article title
 		await waitFor(() => {
 			expect(screen.getAllByText('Test Article Title').length).toBeGreaterThan(0);
 		});
@@ -135,7 +149,7 @@ describe('DetailView — with article', () => {
 
 	test('shows fetched text in teleprompter', async () => {
 		fetchArticleText.mockResolvedValue('This is the full article body text.');
-		render(<DetailView article={mockArticle} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
+		render(<DetailView />);
 		fireEvent.click(screen.getByText('Teleprompter Mode'));
 		await waitFor(() => {
 			expect(screen.getByText('This is the full article body text.')).toBeInTheDocument();
@@ -144,7 +158,7 @@ describe('DetailView — with article', () => {
 
 	test('falls back to article description when fetchArticleText returns null', async () => {
 		fetchArticleText.mockResolvedValue(null);
-		render(<DetailView article={mockArticle} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
+		render(<DetailView />);
 		fireEvent.click(screen.getByText('Teleprompter Mode'));
 		await waitFor(() => {
 			expect(screen.getAllByText('Article description text.').length).toBeGreaterThan(0);
@@ -153,7 +167,7 @@ describe('DetailView — with article', () => {
 
 	test('closes teleprompter when Exit clicked', async () => {
 		fetchArticleText.mockResolvedValue('Some text');
-		render(<DetailView article={mockArticle} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
+		render(<DetailView />);
 		fireEvent.click(screen.getByText('Teleprompter Mode'));
 		await waitFor(() => screen.getByText('Exit'));
 		fireEvent.click(screen.getByText('Exit'));
@@ -164,7 +178,7 @@ describe('DetailView — with article', () => {
 
 	test('calls window.open when Open Article clicked without PalmSystem', () => {
 		const openSpy = jest.spyOn(window, 'open').mockImplementation(() => {});
-		render(<DetailView article={mockArticle} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
+		render(<DetailView />);
 		fireEvent.click(screen.getByText('Open Article'));
 		expect(openSpy).toHaveBeenCalledWith('https://example.com/article', '_blank');
 		openSpy.mockRestore();
@@ -172,46 +186,89 @@ describe('DetailView — with article', () => {
 
 	test('uses LS2Request when Open Article clicked with PalmSystem', () => {
 		window.PalmSystem = {stageReady: jest.fn()};
-		render(<DetailView article={mockArticle} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
+		render(<DetailView />);
 		fireEvent.click(screen.getByText('Open Article'));
 		expect(LS2Request).toHaveBeenCalled();
 		delete window.PalmSystem;
 	});
 
-	test('works gracefully when favs prop is not provided', () => {
-		render(<DetailView article={mockArticle} source={mockSource} favs={null} onBack={jest.fn()} />);
+	test('works gracefully when favs is null', () => {
+		useAppContext.mockReturnValue(mockContext({favs: null}));
+		render(<DetailView />);
 		expect(screen.getByText('Test Article Title')).toBeInTheDocument();
 	});
 
 	test('shows empty string in teleprompter when both fetchArticleText and description are null', async () => {
-		// Covers `fetched || article.description || ''` — all three values falsy
 		fetchArticleText.mockResolvedValue(null);
-		const articleNoDesc = {...mockArticle, description: null};
-		render(<DetailView article={articleNoDesc} source={mockSource} favs={mockFavs} onBack={jest.fn()} />);
+		useAppContext.mockReturnValue(mockContext({selectedArticle: {...mockArticle, description: null}}));
+		render(<DetailView />);
 		fireEvent.click(screen.getByText('Teleprompter Mode'));
-		// Just verify it doesn't crash when both fetched and description are null
 		await waitFor(() => {
 			expect(screen.getAllByText('Test Article Title').length).toBeGreaterThan(0);
 		});
 	});
 
 	test('does not call addFavorite when addFavorite is not provided', () => {
-		// Covers `if (addFavorite)` when addFavorite is undefined
-		const favsNoAdd = {addFavorite: undefined, removeFavorite: jest.fn(), isFavorite: jest.fn().mockReturnValue(false)};
-		render(<DetailView article={mockArticle} source={mockSource} favs={favsNoAdd} onBack={jest.fn()} />);
+		const favsNoAdd = {addFavorite: undefined, removeFavorite: jest.fn(), isFavorite: jest.fn().mockReturnValue(false), saveError: null};
+		useAppContext.mockReturnValue(mockContext({favs: favsNoAdd}));
+		render(<DetailView />);
 		const allButtons = screen.getAllByRole('button');
 		fireEvent.click(allButtons[1]);
-		// Should not throw even if addFavorite is undefined
 		expect(allButtons[1]).toBeInTheDocument();
 	});
 
 	test('does not call removeFavorite when removeFavorite is not provided', () => {
-		// Covers `if (removeFavorite)` when removeFavorite is undefined
-		const favsNoRemove = {addFavorite: jest.fn(), removeFavorite: undefined, isFavorite: jest.fn().mockReturnValue(true)};
-		render(<DetailView article={mockArticle} source={mockSource} favs={favsNoRemove} onBack={jest.fn()} />);
+		const favsNoRemove = {addFavorite: jest.fn(), removeFavorite: undefined, isFavorite: jest.fn().mockReturnValue(true), saveError: null};
+		useAppContext.mockReturnValue(mockContext({favs: favsNoRemove}));
+		render(<DetailView />);
 		const allButtons = screen.getAllByRole('button');
 		fireEvent.click(allButtons[1]);
-		// Should not throw even if removeFavorite is undefined
 		expect(allButtons[1]).toBeInTheDocument();
+	});
+
+	test('shows saveError message when favs.saveError is set', () => {
+		const favsWithError = {...mockFavs, saveError: 'Could not save to storage. Storage may be full.'};
+		useAppContext.mockReturnValue(mockContext({favs: favsWithError}));
+		render(<DetailView />);
+		expect(screen.getByText(/could not save to storage/i)).toBeInTheDocument();
+	});
+});
+
+describe('DetailView — URL validation in openUrl', () => {
+	beforeEach(() => {
+		fetchArticleText.mockReset();
+		LS2Request.mockClear();
+		delete window.PalmSystem;
+	});
+
+	test('does not call window.open for a javascript: URL', () => {
+		const openSpy = jest.spyOn(window, 'open').mockImplementation(() => {});
+		useAppContext.mockReturnValue(
+			mockContext({selectedArticle: {...mockArticle, link: 'javascript:alert(1)'}})
+		);
+		render(<DetailView />);
+		fireEvent.click(screen.getByText('Open Article'));
+		expect(openSpy).not.toHaveBeenCalled();
+		openSpy.mockRestore();
+	});
+
+	test('does not call window.open for a data: URL', () => {
+		const openSpy = jest.spyOn(window, 'open').mockImplementation(() => {});
+		useAppContext.mockReturnValue(
+			mockContext({selectedArticle: {...mockArticle, link: 'data:text/html,<h1>bad</h1>'}})
+		);
+		render(<DetailView />);
+		fireEvent.click(screen.getByText('Open Article'));
+		expect(openSpy).not.toHaveBeenCalled();
+		openSpy.mockRestore();
+	});
+
+	test('still calls window.open for a valid https: URL (regression)', () => {
+		const openSpy = jest.spyOn(window, 'open').mockImplementation(() => {});
+		useAppContext.mockReturnValue(mockContext());
+		render(<DetailView />);
+		fireEvent.click(screen.getByText('Open Article'));
+		expect(openSpy).toHaveBeenCalledWith('https://example.com/article', '_blank');
+		openSpy.mockRestore();
 	});
 });

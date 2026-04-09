@@ -4,7 +4,7 @@ import {render, screen, fireEvent} from '@testing-library/react';
 // Mock ThemeDecorator to return the component unwrapped
 jest.mock('@enact/sandstone/ThemeDecorator', () => (Comp) => Comp);
 
-// Mock useFavorites
+// Mock useFavorites so it doesn't touch localStorage
 jest.mock('../../hooks/useFavorites', () => ({
 	useFavorites: () => ({
 		favorites: [],
@@ -12,63 +12,82 @@ jest.mock('../../hooks/useFavorites', () => ({
 		removeFavorite: jest.fn(),
 		isFavorite: jest.fn().mockReturnValue(false),
 		clearAll: jest.fn(),
+		saveError: null,
 	}),
 }));
 
-// Mock all views to isolate App navigation logic
+// Mock all views to isolate App navigation logic.
+// Views read actions from context (not props) — they use require() to avoid
+// hoisting issues with jest.mock and useAppContext.
 jest.mock('../../views/SourcesView', () => ({
 	__esModule: true,
-	default: ({onSelectSource, onOpenFavorites}) => (
-		<div>
-			<span>SourcesView</span>
-			<button onClick={() => onSelectSource({id: 'bbc', label: 'BBC', rawUrl: 'https://bbc.com/rss'})}>
-				Select Source
-			</button>
-			<button onClick={onOpenFavorites}>Open Favorites</button>
-		</div>
-	),
+	default: () => {
+		const {useAppContext} = require('../../context/AppContext');
+		const {selectSource, openFavorites} = useAppContext();
+		return (
+			<div>
+				<span>SourcesView</span>
+				<button onClick={() => selectSource({id: 'bbc', label: 'BBC', rawUrl: 'https://bbc.com/rss'})}>
+					Select Source
+				</button>
+				<button onClick={openFavorites}>Open Favorites</button>
+			</div>
+		);
+	},
 }));
 
 jest.mock('../../views/FeedView', () => ({
 	__esModule: true,
-	default: ({onSelectArticle, onBack}) => (
-		<div>
-			<span>FeedView</span>
-			<button onClick={() => onSelectArticle({title: 'Art', link: 'https://x.com'}, {id: 'bbc'})}>
-				Select Article
-			</button>
-			<button onClick={onBack}>Back</button>
-		</div>
-	),
+	default: () => {
+		const {useAppContext} = require('../../context/AppContext');
+		const {selectArticle, goBack} = useAppContext();
+		return (
+			<div>
+				<span>FeedView</span>
+				<button onClick={() => selectArticle({title: 'Art', link: 'https://x.com'}, {id: 'bbc'})}>
+					Select Article
+				</button>
+				<button onClick={goBack}>Back</button>
+			</div>
+		);
+	},
 }));
 
 jest.mock('../../views/DetailView', () => ({
 	__esModule: true,
-	default: ({onBack}) => (
-		<div>
-			<span>DetailView</span>
-			<button onClick={onBack}>Back</button>
-		</div>
-	),
+	default: () => {
+		const {useAppContext} = require('../../context/AppContext');
+		const {goBack} = useAppContext();
+		return (
+			<div>
+				<span>DetailView</span>
+				<button onClick={goBack}>Back</button>
+			</div>
+		);
+	},
 }));
 
 jest.mock('../../views/FavoritesView', () => ({
 	__esModule: true,
-	default: ({onBack}) => (
-		<div>
-			<span>FavoritesView</span>
-			<button onClick={onBack}>Back</button>
-		</div>
-	),
+	default: () => {
+		const {useAppContext} = require('../../context/AppContext');
+		const {goBack} = useAppContext();
+		return (
+			<div>
+				<span>FavoritesView</span>
+				<button onClick={goBack}>Back</button>
+			</div>
+		);
+	},
 }));
 
-// Mock Panels to render all children, using index to show/hide
+// Mock Panels to render only the active panel by index
 jest.mock('@enact/sandstone/Panels', () => ({
 	__esModule: true,
 	default: ({children, index}) => <div data-testid="panels">{children[index]}</div>,
 }));
 
-// Mock other Sandstone components used in App
+// Mock Sandstone components used in ErrorBoundary
 jest.mock('@enact/sandstone/BodyText', () => ({
 	__esModule: true,
 	default: ({children}) => <span>{children}</span>,
@@ -112,12 +131,8 @@ describe('App — panel navigation', () => {
 		expect(screen.getByText('FeedView')).toBeInTheDocument();
 	});
 
-	test('does not go below panel 0 when back is pressed at SourcesView', () => {
+	test('does not go below panel 0 when already at SourcesView', () => {
 		render(<App />);
-		// At panel 0 — try going back
-		// The Panels mock renders children[0] = SourcesView
-		// We can't press Back here since SourcesView mock doesn't have back,
-		// but we verify it stays on panel 0
 		expect(screen.getByText('SourcesView')).toBeInTheDocument();
 	});
 
@@ -125,6 +140,19 @@ describe('App — panel navigation', () => {
 		render(<App />);
 		fireEvent.click(screen.getByText('Open Favorites'));
 		expect(screen.getByText('FavoritesView')).toBeInTheDocument();
+	});
+
+	test('navigationHistory cap: goBack always lands on a valid panel after many navigations', () => {
+		render(<App />);
+		// Navigate forward 12 times (exceeds the cap of 10)
+		for (let i = 0; i < 12; i++) {
+			fireEvent.click(screen.getByText('Select Source'));
+			fireEvent.click(screen.getByText('Select Article'));
+			fireEvent.click(screen.getByText('Back'));
+			fireEvent.click(screen.getByText('Back'));
+		}
+		// After going back all the way, must still be at SourcesView (not crashed)
+		expect(screen.getByText('SourcesView')).toBeInTheDocument();
 	});
 });
 
@@ -144,7 +172,6 @@ describe('ErrorBoundary', () => {
 	});
 
 	test('shows error UI when a child component throws', () => {
-		// Temporarily make SourcesView throw
 		const SourcesViewMod = require('../../views/SourcesView');
 		const originalDefault = SourcesViewMod.default;
 		SourcesViewMod.default = () => { throw new Error('Render failed'); };
@@ -154,7 +181,6 @@ describe('ErrorBoundary', () => {
 		expect(screen.getByText(/Something went wrong/i)).toBeInTheDocument();
 		expect(screen.getByText('Try Again')).toBeInTheDocument();
 
-		// Restore
 		SourcesViewMod.default = originalDefault;
 	});
 
@@ -167,15 +193,11 @@ describe('ErrorBoundary', () => {
 		expect(screen.getByText('Try Again')).toBeInTheDocument();
 		expect(screen.getByText('Render failed')).toBeInTheDocument();
 
-		// Click "Try Again" — calls handleReset, resets hasError to false,
-		// then re-renders and SourcesView throws again → error boundary catches again
 		fireEvent.click(screen.getByText('Try Again'));
 
-		// Error boundary re-caught — error message is still shown
-		// This proves handleReset ran (it reset state, triggering a re-render)
+		// ErrorBoundary re-catches since SourcesView still throws
 		expect(screen.getByText('Render failed')).toBeInTheDocument();
 
-		// Cleanup
 		SourcesViewMod.default = originalDefault;
 	});
 });

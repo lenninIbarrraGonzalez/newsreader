@@ -1,9 +1,6 @@
 /* global DOMParser */
-
-const PROXIES = [
-	(url) => `https://corsproxy.io/?${encodeURIComponent(url)}`,
-	(url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
-];
+import {LIMITS, TIMEOUTS} from '../constants';
+import {proxyFetch} from '../utils/proxyFetch';
 
 // Selectors tried in order to find the main article content container
 const ARTICLE_SELECTORS = [
@@ -35,22 +32,18 @@ function extractText (html) {
 
 	const paragraphs = Array.from(container.querySelectorAll('p'))
 		.map(p => p.textContent.trim())
-		.filter(t => t.length > 60);
+		.filter(t => t.length > LIMITS.MIN_PARAGRAPH_LENGTH);
 
 	return paragraphs.length > 0 ? paragraphs.join('\n\n') : '';
 }
 
 export async function fetchArticleText (url) {
-	for (const buildUrl of PROXIES) {
-		try {
-			const res = await fetch(buildUrl(url), {signal: AbortSignal.timeout(8000)});
-			if (!res.ok) continue;
-			const html = await res.text();
-			const text = extractText(html);
-			if (text.length > 200) return text;
-		} catch (e) {
-			// try next proxy
-		}
+	try {
+		const html = await proxyFetch(url, TIMEOUTS.ARTICLE_MS);
+		const text = extractText(html);
+		return text.length > LIMITS.MIN_ARTICLE_LENGTH ? text : null;
+	} catch (err) {
+		console.warn('fetchArticleText failed:', err?.message || err);
+		return null;
 	}
-	return null;
 }

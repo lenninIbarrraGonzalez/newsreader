@@ -236,8 +236,7 @@ describe('useFavorites', () => {
 	});
 
 	test('does not crash when localStorage.setItem throws', () => {
-		const originalSetItem = localStorage.setItem.bind(localStorage);
-		localStorage.setItem = jest.fn(() => {
+		const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
 			throw new Error('Storage full');
 		});
 
@@ -249,10 +248,41 @@ describe('useFavorites', () => {
 			});
 		}).not.toThrow();
 
-		// State is still updated in memory
-		expect(result.current.favorites).toHaveLength(1);
+		// State is NOT updated when save fails (consistency between memory and storage)
+		expect(result.current.favorites).toHaveLength(0);
 
-		// Restore
-		localStorage.setItem = originalSetItem;
+		spy.mockRestore();
+	});
+
+	test('saveError is null initially', () => {
+		const {result} = renderHook(() => useFavorites());
+		expect(result.current.saveError).toBeNull();
+	});
+
+	test('saveError is null after a successful addFavorite', () => {
+		const {result} = renderHook(() => useFavorites());
+
+		act(() => {
+			result.current.addFavorite(mockArticle(), 'src', 'Label');
+		});
+
+		expect(result.current.saveError).toBeNull();
+	});
+
+	test('saveError is set when localStorage.setItem throws', () => {
+		const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+			throw new Error('Storage full');
+		});
+
+		const {result} = renderHook(() => useFavorites());
+
+		act(() => {
+			result.current.addFavorite(mockArticle(), 'src', 'Label');
+		});
+
+		expect(result.current.saveError).toBeTruthy();
+		expect(result.current.saveError).toMatch(/storage/i);
+
+		spy.mockRestore();
 	});
 });

@@ -1,4 +1,4 @@
-import {memo} from 'react';
+import {memo, useCallback} from 'react';
 import PropTypes from 'prop-types';
 import Spottable from '@enact/spotlight/Spottable';
 import css from './NewsCard.module.less';
@@ -9,24 +9,27 @@ const SpottableDiv = Spottable('div');
 
 const handleImgError = (e) => { e.target.src = PLACEHOLDER; };
 
-const NewsCard = ({article, onSelect, style}) => (
-	<SpottableDiv className={css.card} style={style} onClick={onSelect}>
-		<div className={css.thumb}>
-			<img
-				className={css.img}
-				src={article.imageUrl || PLACEHOLDER}
-				alt=""
-				loading="lazy"
-				onError={handleImgError}
-			/>
-		</div>
-		<div className={css.info}>
-			<div className={css.title}>{article.title}</div>
-			<div className={css.desc}>{article.description}</div>
-			<div className={css.date}>{article.pubDate}</div>
-		</div>
-	</SpottableDiv>
-);
+const NewsCard = ({article, onSelect, style}) => {
+	const handleClick = useCallback(() => onSelect(article), [onSelect, article]);
+	return (
+		<SpottableDiv className={css.card} style={style} onClick={handleClick}>
+			<div className={css.thumb}>
+				<img
+					className={css.img}
+					src={article.imageUrl || PLACEHOLDER}
+					alt=""
+					loading="lazy"
+					onError={handleImgError}
+				/>
+			</div>
+			<div className={css.info}>
+				<div className={css.title}>{article.title}</div>
+				<div className={css.desc}>{article.description}</div>
+				<div className={css.date}>{article.pubDate}</div>
+			</div>
+		</SpottableDiv>
+	);
+};
 
 NewsCard.propTypes = {
 	article: PropTypes.shape({

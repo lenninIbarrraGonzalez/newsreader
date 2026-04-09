@@ -1,48 +1,30 @@
 /* global navigator */
 import {useState, useEffect, useCallback} from 'react';
 import {parseRss} from '../services/rssParser';
-
-const PROXIES = [
-	{
-		// corsproxy.io: retorna XML crudo directamente
-		buildUrl: (url) => `https://corsproxy.io/?${encodeURIComponent(url)}`,
-		extractXml: async (res) => res.text(),
-	},
-	{
-		// allorigins.win: retorna JSON con { contents: "<xml>" }
-		buildUrl: (url) => `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,
-		extractXml: async (res) => {
-			const json = await res.json();
-			return json.contents || '';
-		},
-	},
-	{
-		// allorigins raw: retorna el contenido directamente
-		buildUrl: (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
-		extractXml: async (res) => res.text(),
-	},
-];
-
-const FEED_TIMEOUT_MS = 10000;
+import {proxyFetch} from '../utils/proxyFetch';
+import {getCachedFeed, setCachedFeed, invalidateFeedCache} from '../utils/feedCache';
 
 async function fetchFeed (rawUrl) {
-	let lastError = null;
+	const xmlString = await proxyFetch(rawUrl);
+	return parseRss(xmlString);
+}
 
-	for (const proxy of PROXIES) {
-		try {
-			const res = await fetch(proxy.buildUrl(rawUrl), {
-				signal: AbortSignal.timeout(FEED_TIMEOUT_MS),
-			});
-			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			const xmlString = await proxy.extractXml(res);
-			if (!xmlString || xmlString.trim().length === 0) throw new Error('Empty response');
-			return parseRss(xmlString);
-		} catch (err) {
-			lastError = err;
-		}
+function classifyError (err) {
+	const msg = (err.message || '').toLowerCase();
+	if (err.name === 'TimeoutError' || err.name === 'AbortError' ||
+		msg.includes('abort') || msg.includes('timed out')) {
+		return 'Connection timed out. The source may be slow or unreachable.';
 	}
-
-	throw new Error(lastError?.message || 'All proxies failed');
+	if (!navigator.onLine) {
+		return 'No internet connection. Please check your network.';
+	}
+	if (err.message?.includes('All proxies failed')) {
+		return 'Could not reach the feed. Try again later.';
+	}
+	if (err.message?.toLowerCase().includes('parse') || err.message?.toLowerCase().includes('xml')) {
+		return 'The feed format is not supported or is corrupted.';
+	}
+	return err.message || 'Failed to load feed.';
 }
 
 export function useFeed (source) {
@@ -50,8 +32,17 @@ export function useFeed (source) {
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState(null);
 
-	const load = useCallback(async () => {
+	const load = useCallback(async (forceRefresh = false) => {
 		if (!source) return;
+		if (!forceRefresh) {
+			const cached = getCachedFeed(source.rawUrl);
+			if (cached) {
+				setItems(cached);
+				setLoading(false);
+				setError(null);
+				return;
+			}
+		}
 		if (!navigator.onLine) {
 			setError('No internet connection. Please check your network.');
 			setItems([]);
@@ -61,18 +52,24 @@ export function useFeed (source) {
 		setError(null);
 		try {
 			const results = await fetchFeed(source.rawUrl);
+			setCachedFeed(source.rawUrl, results);
 			setItems(results);
 		} catch (err) {
-			setError(err.message || 'Failed to load feed');
+			setError(classifyError(err));
 			setItems([]);
 		} finally {
 			setLoading(false);
 		}
 	}, [source]);
 
+	const reload = useCallback(() => {
+		if (source) invalidateFeedCache(source.rawUrl);
+		load(true);
+	}, [source, load]);
+
 	useEffect(() => {
 		load();
 	}, [load]);
 
-	return {items, loading, error, reload: load};
+	return {items, loading, error, reload};
 }
