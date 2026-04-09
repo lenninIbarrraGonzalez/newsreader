@@ -25,27 +25,9 @@ export function webOSFetch (url, timeoutMs = 10000) {
 					reject(new Error('Empty webOS response'));
 				}
 			},
-			onFailure: async (err) => {
+			onFailure: (err) => {
 				clearTimeout(timer);
-				// Luna service unavailable on this TV model — fall back to native fetch.
-				// Packaged webOS apps can make cross-origin requests without CORS restrictions.
-				try {
-					const controller = new AbortController();
-					const fetchTimer = setTimeout(() => controller.abort(), timeoutMs);
-					try {
-						const res = await fetch(url, {signal: controller.signal});
-						clearTimeout(fetchTimer);
-						if (!res.ok) throw new Error(`HTTP ${res.status}`);
-						const body = await res.text();
-						if (!body || body.trim().length === 0) throw new Error('Empty response');
-						resolve(body);
-					} catch (fetchErr) {
-						clearTimeout(fetchTimer);
-						throw fetchErr;
-					}
-				} catch (fetchErr) {
-					reject(new Error(fetchErr.message || err.errorText || 'webOS HTTP failed'));
-				}
+				reject(new Error(err.errorText || 'webOS Luna service failed'));
 			},
 		});
 	});

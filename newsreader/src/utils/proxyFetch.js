@@ -11,47 +11,34 @@ export const CORS_PROXIES = [
 		extractBody: (res) => res.text(),
 	},
 	{
-		name: 'allorigins-json',
-		buildUrl: (url) => `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,
-		extractBody: async (res) => {
-			const json = await res.json();
-			return json.contents || '';
-		},
+		name: 'codetabs',
+		buildUrl: (url) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
+		extractBody: (res) => res.text(),
 	},
 	{
-		name: 'allorigins-raw',
-		buildUrl: (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+		name: 'thingproxy',
+		buildUrl: (url) => `https://thingproxy.freeboard.io/fetch/${encodeURIComponent(url)}`,
 		extractBody: (res) => res.text(),
 	},
 ];
 
-// On webOS TV: tries the native Luna HTTP service first (no CORS, no third parties),
-// then falls back to CORS proxies if the direct fetch fails.
+// On webOS TV: tries Luna service + direct fetch + CORS proxies all in parallel.
+// Direct fetch works on packaged webOS apps without CORS restrictions.
 // In browser/dev: uses CORS proxies directly.
-// Throws with the last error message if all options fail.
+// Throws if all options fail.
 export async function proxyFetch (rawUrl, timeoutMs = TIMEOUTS.FEED_MS) {
 	if (!isValidHttpUrl(rawUrl)) {
 		throw new Error('Invalid URL');
 	}
 
-	let lastError = null;
-
-	if (isWebOS()) {
-		try {
-			return await webOSFetch(rawUrl, timeoutMs);
-		} catch (err) {
-			lastError = err;
-		}
-	}
-
-	const proxyRace = CORS_PROXIES.map(proxy => {
+	function makeDirectFetch (url) {
 		const controller = new AbortController();
 		const timer = setTimeout(() => controller.abort(), timeoutMs);
-		return fetch(proxy.buildUrl(rawUrl), {signal: controller.signal})
+		return fetch(url, {signal: controller.signal})
 			.then(async res => {
 				clearTimeout(timer);
 				if (!res.ok) throw new Error(`HTTP ${res.status}`);
-				const body = await proxy.extractBody(res);
+				const body = await res.text();
 				if (!body || body.trim().length === 0) throw new Error('Empty response');
 				if (body.length > LIMITS.MAX_RESPONSE_BYTES) throw new Error('Response too large');
 				return body;
@@ -60,11 +47,41 @@ export async function proxyFetch (rawUrl, timeoutMs = TIMEOUTS.FEED_MS) {
 				clearTimeout(timer);
 				throw err;
 			});
-	});
+	}
+
+	const allAttempts = [];
+
+	if (isWebOS()) {
+		// Luna native HTTP service — no CORS, no third parties
+		allAttempts.push(webOSFetch(rawUrl, timeoutMs));
+		// Direct fetch — packaged webOS apps bypass same-origin policy
+		allAttempts.push(makeDirectFetch(rawUrl));
+	}
+
+	// CORS proxies for browser/dev and as additional fallback on webOS
+	for (const proxy of CORS_PROXIES) {
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), timeoutMs);
+		allAttempts.push(
+			fetch(proxy.buildUrl(rawUrl), {signal: controller.signal})
+				.then(async res => {
+					clearTimeout(timer);
+					if (!res.ok) throw new Error(`HTTP ${res.status}`);
+					const body = await proxy.extractBody(res);
+					if (!body || body.trim().length === 0) throw new Error('Empty response');
+					if (body.length > LIMITS.MAX_RESPONSE_BYTES) throw new Error('Response too large');
+					return body;
+				})
+				.catch(err => {
+					clearTimeout(timer);
+					throw err;
+				})
+		);
+	}
 
 	try {
-		return await Promise.any(proxyRace);
-	} catch (err) {
-		throw new Error(lastError?.message || 'All proxies failed');
+		return await Promise.any(allAttempts);
+	} catch {
+		throw new Error('All proxies failed');
 	}
 }
