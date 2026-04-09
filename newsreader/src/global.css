@@ -37,3 +37,29 @@ html, body, #root {
   outline: 3px solid #4a90e2 !important;
   outline-offset: -3px !important;
 }
+
+/* ── Buttons: variables CSS de Sandstone ── */
+:root {
+  /* Fondo normal: azul */
+  --sand-component-bg-color: #1565c0;
+  /* Fondo al enfocar/hover: azul claro */
+  --sand-focus-bg-color-rgb: 100, 181, 246;
+  /* Texto normal: blanco */
+  --sand-component-text-color-rgb: 255, 255, 255;
+  /* Texto al enfocar: oscuro (contraste con azul claro) */
+  --sand-component-focus-text-color-rgb: 13, 13, 13;
+}
+
+/* Outline visible al enfocar */
+[class*="Button_button"]:focus {
+  outline: 3px solid #bbdefb !important;
+  outline-offset: 2px !important;
+}
+
+/* ── FavoriteButton: amarillo/dorado ── */
+[data-component="FavoriteButton"] {
+  --sand-component-bg-color: #f9a825;
+  --sand-focus-bg-color-rgb: 255, 213, 79;
+  --sand-component-text-color-rgb: 13, 13, 13;
+  --sand-component-focus-text-color-rgb: 13, 13, 13;
+}
