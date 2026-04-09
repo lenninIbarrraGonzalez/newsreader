@@ -8,7 +8,8 @@
     "pack": "enact pack",
     "pack-p": "enact pack --production",
     "lint": "enact lint",
-    "test": "enact test"
+    "test": "enact test",
+    "deploy:tv": "enact pack --production && ares-package ./dist -o ./build && bash scripts/deploy-tv.sh"
   },
   "dependencies": {
     "@enact/core": "^4.9.5",
